@@ -62,13 +62,13 @@ export const markAttendance = async (req, res, next) => {
 
     const { student_id, subject, code,section,year } = req.body;
     const { latitude, longitude } = req.body;
-    if (!isWithinRadius(latitude, longitude)) {
-      console.log("Not near Location");
+    // if (!isWithinRadius(latitude, longitude)) {
+    //   console.log("Not near Location");
       
-      return res
-        .status(400)
-        .json({ message: "You are not present in College Premises" });
-    }
+    //   return res
+    //     .status(400)
+    //     .json({ message: "You are not present in College Premises" });
+    // }
 
     
     

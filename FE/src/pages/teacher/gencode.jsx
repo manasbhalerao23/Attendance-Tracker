@@ -2,15 +2,18 @@ import axios from "axios";
 import { useState } from "react";
 import { BASE_URL } from "../../Utilities/constant";
 import { useNavigate } from "react-router-dom";
+import { ArrowLeft, ClipboardCheck, Copy, QrCode } from "lucide-react";
 function GenCode() {
-  const [studentNum, setStudentNum] = useState();
-  const [selectedSection, setSelectedSection] = useState();
-  const [selectedYear, setSelectedYear] = useState();
-  const [subject, setSubject] = useState();
-  const [code,setCode]=useState();
+  const [studentNum, setStudentNum] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [selectedYear, setSelectedYear] = useState('');
+  const [subject, setSubject] = useState('');
+  const [code,setCode]=useState('');
+  const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [copied,setCopied]=useState(false);
   const navigate = useNavigate();
 
-  const handleGenCode = async () => {
+  const handleGenCode = async (event) => {
+    event.preventDefault(); setBusy(true);setError('');setCode('');
     try {
       // console.log("Sending Data:", {
       //   year: selectedYear,
@@ -32,16 +35,18 @@ function GenCode() {
           }
         );
         console.log(res);
-        setCode(res?.data?.code)
-      }else{
-        alert("Please fill all fields");
+        setCode(res?.data?.code || '');
+        if(!res?.data?.code) setError('The server did not return a code. Please try again.');
       }
     } catch (error) {
-      console.log(error);
-    }
+      setError(error.response?.data?.error || error.response?.data?.message || 'Could not generate a code. Check the subject and try again.');
+    } finally {setBusy(false);}
   };
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center p-4">
+    <div className="app-page">
+      <header className="topbar"><button className="brand" onClick={()=>navigate('/teachhome')}><span className="brand-icon"><ClipboardCheck size={21}/></span>AttTrack</button><button className="btn btn-quiet" onClick={()=>navigate('/teachhome')}><ArrowLeft size={16}/> Dashboard</button></header>
+      <main className="main-wrap" style={{maxWidth:800}}><div className="eyebrow">Teacher workspace / New session</div><h1 className="page-title">Generate attendance code</h1><p className="muted" style={{margin:'0 0 24px'}}>Set up a class session. Students can use the code to check in for the next 10 minutes.</p>
+      <div className="card card-pad">
       {/* <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-lg">
         <div className="text-center">
           <h2 className="mt-6 text-3xl font-extrabold text-gray-900">
@@ -130,66 +135,60 @@ function GenCode() {
           </button>
         </form>
       </div> */}
-      <div className="mb-8">
-        <div className="bg-gradient-to-r from-blue-400 to-blue-600 rounded-2xl p-8 text-white">
-          <h3 className="text-2xl font-semibold mb-4">
-            Attendance Code Generator
-          </h3>
-          <p className="text-blue-100 mb-6 text-lg">
-            Take attendance for your current class{" "}
-          </p>
-          <div className="grid grid-rows-4 gap-6 mb-6">
+      <form onSubmit={handleGenCode} style={{display:'grid',gap:17}}>
             <div>
-              <label className="block text-blue-100 text-sm mb-2">
+              <label className="block text-sm font-bold text-gray-700 mb-2">
                 Academic Year
               </label>
               <select
+                required
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(e.target.value)}
-                className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white"
+                className="control"
               >
-                <option className="bg-teal-500" value={""}>
+                <option value={""}>
                   Select Year
                 </option>
                 {[1, 2, 3, 4].map((year) => (
-                  <option className="bg-teal-500" value={year} key={year}>
+                  <option value={year} key={year}>
                     {year}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-blue-100 text-sm mb-2">Branch</label>
+              <label className="block text-sm font-bold text-gray-700 mb-2">Section</label>
               <select
+                required
                 value={selectedSection}
                 onChange={(e) => setSelectedSection(e.target.value)}
-                className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white"
+                className="control"
               >
-                <option className="bg-teal-500" value={""}>
+                <option value={""}>
                   Select Section
                 </option>
 
                 {["CSA", "CSB", "ITA", "ITB"].map((section) => (
-                  <option className="bg-teal-500" key={section} value={section}>
+                  <option key={section} value={section}>
                     {section}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-blue-100 text-sm mb-2 input:focus ">
+              <label className="block text-sm font-bold text-gray-700 mb-2">
                 Subject
               </label>
               <input
                 type="text"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="cursor-pointer w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white outline-none focus:ring-2 focus:ring-white/30"
+                className="control"
                 placeholder="Enter Subject..."
               />
             </div>
             <div>
-              <label className="block text-blue-100 text-sm mb-2">
+              <label className="block text-sm font-bold text-gray-700 mb-2">
                 No. of Students
               </label>
               {/* <select 
@@ -202,10 +201,10 @@ function GenCode() {
                   ))}
                 </select> */}
               <input
-                type="number"
+                type="number" min="1" max="500" required
                 value={studentNum}
                 onChange={(e) => setStudentNum(e.target.value)}
-                className="cursor-pointer w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white outline-none focus:ring-2 focus:ring-white/30"
+                className="control"
                 placeholder="Enter No. of Students"
 
               />
@@ -213,31 +212,17 @@ function GenCode() {
 
             <div className="flex items-end">
               <button
-                onClick={handleGenCode}
-                className="cursor-pointer w-full bg-white text-blue-600 px-6 py-3 rounded-lg font-medium hover:bg-green-300 transition-all duration-500 text-lg"
+                type="submit" disabled={busy}
+                className="btn"
               >
-                Gen code
+                <QrCode size={17}/>{busy?'Generating…':'Generate code'}
               </button>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="">
-      <div className="h-32 w-64 bg-teal-200 rounded-2xl m-5">
-        <div className="pl-1">
-          <h2 className="text-3xl font-bold text-blue-600 mb-4 p-2">Generated Code</h2>
-        </div>
-        <div className="text-gray-800 font-bold text-2xl p-3 flex">{code}</div>
-      </div>
-
-        <div className="flex justify-center">
-          <button onClick={() => navigate('/getattend')} className="cursor-pointer hover:bg-blue-800 rounded-2xl bg-blue-500 text-blue-50 transition-all duration-200 p-2" >
-            Get Attendence
-          </button>
-        </div>
-      </div>
-      
+      </form>
+      {error&&<p role="alert" style={{color:'#bc5042',margin:'14px 0 0'}}>{error}</p>}
+      {code&&<div style={{marginTop:22,padding:20,borderRadius:14,background:'#f2f5ff',border:'1px solid #dfe6ff'}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}><div><div className="eyebrow">Share with your class · expires in 10 minutes</div><div style={{font:'800 32px Manrope',letterSpacing:'.18em',color:'#344fbb',marginTop:7}}>{code}</div></div><button className="btn btn-secondary" onClick={async()=>{await navigator.clipboard.writeText(String(code));setCopied(true);setTimeout(()=>setCopied(false),1800);}}><Copy size={16}/>{copied?'Copied':'Copy code'}</button></div></div>}
+      <button className="btn btn-quiet" style={{marginTop:20}} onClick={()=>navigate('/getattend')}>Review attendance records</button>
+      </div></main>
     </div>
   );
 }

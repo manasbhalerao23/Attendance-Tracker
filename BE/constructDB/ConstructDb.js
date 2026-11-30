@@ -119,7 +119,7 @@ const {Pool}=pkg;
 const DB_USER= "postgres"
 const DB_HOST="localhost"
 const DB_DATABASE="sample-db"
-const DB_PORT= 5432
+const DB_PORT= 5433
 const DB_PASSWORD= "user"
 
 const pool= new Pool({

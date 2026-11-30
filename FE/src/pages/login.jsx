@@ -1,366 +1,96 @@
-import React, { useState, useEffect } from "react";
-import { Lock, Mail, User, ChevronDown} from "lucide-react";
-import axios from "axios";
-import { BASE_URL } from "../Utilities/constant";
-import { useDispatch, useSelector } from "react-redux";
-import store from "../Utilities/store";
-import { useNavigate } from "react-router-dom";
-import { addItem } from "../Utilities/cartSlice";
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import { useDispatch } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { ArrowRight, BookOpenCheck, Check, Eye, EyeOff, GraduationCap, KeyRound, Mail, ShieldCheck, UserRound } from 'lucide-react';
+import { BASE_URL } from '../Utilities/constant';
+import { addItem } from '../Utilities/cartSlice';
 
+const teacherDomains = ['gmail.com', 'gmail.co.in', 'yahoo.com', 'yahoo.co.in'];
+const branches = ['CSA', 'CSB', 'ITA', 'ITB', 'ETCA', 'ETCB', 'EI', 'MECH', 'CIVIL'];
 
 function Login() {
-  const userInfo = useSelector((store) => store.cart);
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [isSignIn, setIsSignIn] = useState(true);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [rollno, setRollno] = useState("");
-  const [year, setYear] = useState("");
-  const [branch, setBranch] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [rollno, setRollno] = useState('');
+  const [year, setYear] = useState('');
+  const [branch, setBranch] = useState('');
+  const [code, setCode] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const domain = email.trim().toLowerCase().split('@')[1] || '';
+  const role = domain === 'ietdavv.edu.in' ? 'student' : teacherDomains.includes(domain) ? 'teacher' : '';
 
-  const [domainType, setDomainType] = useState(null);
-  const [code, setCode] = useState("");
-
-  const branches = ['cs','ee'];
-
-  useEffect(() => {
-    const domain = email.split("@")[1];
-    if (domain === "gmail.com" && !isSignIn) {
-      setDomainType("gmail");
-    } else if (domain === "ietdavv.edu.in") {
-      setDomainType("ietdavv");
-    } else {
-      setDomainType(null);
-    }
-  }, [email, isSignIn,userInfo]);
+  useEffect(() => { setError(''); setMessage(''); }, [isSignIn]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    const domain = email.split("@")[1];
-    console.log(domain);
-
-    if (isSignIn && domain == "ietdavv.edu.in") {
-      // Sign in logic
-      try {
-        const res = await axios.post(
-          BASE_URL + "/user/signin/student/api",
-          { email, password },
-          { withCredentials: true }
-        );
-        console.log(res.data.message);
-        
-        // console.log("Dispatching student info to Redux:", res.data.message);
-        const user= {
-          name:res?.data?.message?.name,
-          email:res?.data?.message?.email,
-          rollno:res?.data?.message?.roll_no,
-          section:res?.data?.message?.section_id,
-          student_Id:res?.data?.message?.student_id,
-          year:res?.data?.message?.year,
-          role:res?.data?.message?.role
-
-        }
-dispatch(addItem(user));
-// console.log("Updated Redux state:", store.getState().cart);
-navigate("/studhome")
-
-      } catch (err) {
-        console.log(err);
+    setBusy(true); setError(''); setMessage('');
+    try {
+      if (!role) throw new Error('Use your institute email for a student account, or Gmail/Yahoo for a teacher account.');
+      if (isSignIn && role === 'student') {
+        const res = await axios.post(`${BASE_URL}/user/signin/student/api`, { email, password }, { withCredentials: true });
+        const data = res?.data?.message || {};
+        dispatch(addItem({ name: data.name, email: data.email, rollno: data.roll_no, section: data.section_id, student_Id: data.student_id, year: data.year, role: data.role }));
+        navigate('/studhome'); return;
       }
-    }
-
-    if (
-      isSignIn &&
-      (domain == "gmail.com" ||
-        domain == "gmail.co.in" ||
-        domain == "yahoo.com" ||
-        domain == "yahoo.co.in")
-    ) {
-      // Sign in logic
-      try {
-        const res = await axios.post(
-          BASE_URL + "/user/signin/teacher/api",
-          { email, password },
-          { withCredentials: true }
-        );
-
-        console.log(res.data.message);
-        // console.log("Dispatching student info to Redux:", res.data.message);
-        const user= {
-          name:res?.data?.message?.faculty_name,
-          email:res?.data?.message?.email,
-          
-          faculty_id:res?.data?.message?.faculty_id,
-          role:res?.data?.message?.role
-
-        }
-dispatch(addItem(user));
-// console.log("Updated Redux state:", store.getState().cart);
-navigate("/teachhome")
-      } catch (err) {
-        console.log(err);
+      if (isSignIn && role === 'teacher') {
+        const res = await axios.post(`${BASE_URL}/user/signin/teacher/api`, { email, password }, { withCredentials: true });
+        const data = res?.data?.message || {};
+        dispatch(addItem({ name: data.faculty_name, email: data.email, faculty_id: data.faculty_id, role: data.role }));
+        navigate('/teachhome'); return;
       }
-    }
-
-    if (!isSignIn && domain == "ietdavv.edu.in") {
-      const sec = branch;
-      const roll_no = rollno;
-
-      // Sign in logic
-      try {
-        const res = await axios.post(
-          BASE_URL + "/user/signup/student/api",
-          { email, password, name, sec, roll_no, year },
-          { withCredentials: true }
-        );
-        console.log(res.data.message);
-        setIsSignIn(!isSignIn);
-      } catch (err) {
-        console.log(err);
+      if (role === 'student') {
+        await axios.post(`${BASE_URL}/user/signup/student/api`, { email, password, name, sec: branch, roll_no: rollno, year }, { withCredentials: true });
+      } else {
+        await axios.post(`${BASE_URL}/user/signup/teacher/api`, { email, password, name, code }, { withCredentials: true });
       }
-    }
-
-    if (
-      (!isSignIn && domain == "gmail.com") ||
-      domain == "gmail.co.in" ||
-      domain == "yahoo.com" ||
-      domain == "yahoo.co.in"
-    ) {
-      // Sign in logic
-      try {
-        const res = await axios.post(
-          BASE_URL + "/user/signup/teacher/api",
-          { email, password, name, code },
-          { withCredentials: true }
-        );
-        console.log(res.data.message);
-        setIsSignIn(!isSignIn);
-      } catch (err) {
-        console.log(err);
-      }
-    }
-    // Logging input values
-    console.log(isSignIn ? "Signing in..." : "Signing up...", {
-      email,
-      password,
-      name,
-      code,
-    });
+      setMessage('Account created. Sign in to continue.');
+      setIsSignIn(true);
+    } catch (err) {
+      setError(err.response?.data?.message || err.response?.data?.error || err.message || 'We couldn’t complete that request. Please try again.');
+    } finally { setBusy(false); }
   };
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center p-4">
-      <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-lg">
-        <div className="text-center">
-          <div className="mx-auto h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
-            <Lock className="h-6 w-6 text-blue-600" />
-          </div>
-          <h2 className="mt-6 text-3xl font-extrabold text-gray-900">
-            {isSignIn ? "Welcome back" : "Create your account"}
-          </h2>
-          <p className="mt-2 text-sm text-gray-600">
-            {isSignIn ? "Don't have an account? " : "Already have an account? "}
-            <button
-              onClick={() => setIsSignIn(!isSignIn)}
-              className="cursor-pointer font-medium text-blue-600 hover:text-blue-500 transition-colors"
-            >
-              {isSignIn ? "Sign up" : "Sign in"}
-            </button>
-          </p>
-        </div>
+  const switchMode = () => { setIsSignIn((value) => !value); setError(''); setMessage(''); };
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="space-y-4">
-            {!isSignIn && (
-              <div>
-                <label htmlFor="name" className="sr-only">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <User className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    id="name"
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                    placeholder="Full Name"
-                  />
-                </div>
-              </div>
-            )}
+  return <div className="auth-page login-page">
+    <section className="auth-copy login-intro">
+      <button className="brand" onClick={() => navigate('/')}><span className="brand-icon"><BookOpenCheck size={21}/></span>AttTrack</button>
+      <div className="login-kicker"><span className="login-kicker-dot"/> STUDENT ATTENDANCE, SIMPLIFIED</div>
+      <h1>Your class.<br/><span>All accounted for.</span></h1>
+      <p>One easy place to check in, follow your attendance, and keep class records moving.</p>
+      <div className="login-benefits"><div><span><Check size={15}/></span>Fast class check-ins</div><div><span><Check size={15}/></span>Attendance progress at a glance</div><div><span><Check size={15}/></span>Tools for students and teachers</div></div>
+      <div className="login-campus-card"><div className="login-campus-icon"><GraduationCap size={20}/></div><div><strong>Welcome to your campus hub</strong><small>Your attendance tools, all in one place.</small></div><ShieldCheck size={18} className="login-shield"/></div>
+    </section>
 
-            <div>
-              <label htmlFor="email" className="sr-only">
-                Email address
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="Email address"
-                />
-              </div>
-            </div>
+    <section className="auth-card login-card">
+      <div className="login-card-top"><div className="login-card-icon"><KeyRound size={20}/></div><div className="login-mode-label">{isSignIn ? 'YOUR ATTTRACK ACCOUNT' : 'GET STARTED'}</div></div>
+      <h2>{isSignIn ? 'Welcome back' : 'Create your account'}</h2>
+      <p className="login-subtitle">{isSignIn ? 'Sign in to pick up where you left off.' : 'A couple of details and you’re ready to go.'}</p>
 
-            <div>
-              <label htmlFor="password" className="sr-only">
-                Password
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="Password"
-                />
-              </div>
-            </div>
+      <div className="login-mode-switch" role="group" aria-label="Account access mode"><button type="button" className={isSignIn ? 'active' : ''} onClick={() => isSignIn || switchMode()}>Sign in</button><button type="button" className={!isSignIn ? 'active' : ''} onClick={() => !isSignIn || switchMode()}>Create account</button></div>
 
-            {/* Dynamically Render Extra Fields */}
-            {!isSignIn && domainType === "gmail" && (
-              <div>
-                <label htmlFor="extra-gmail" className="sr-only">
-                  Invitation Code
-                </label>
-                <input
-                  id="extra-gmail"
-                  type="text"
-                  required
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="Invitation Code"
-                />
-              </div>
-            )}
-
-            {!isSignIn && domainType === "ietdavv" && (
-              <div>
-                <label htmlFor="extra-ietdavv" className="sr-only">
-                  Roll Number
-                </label>
-                <input
-                  id="extra-ietdavv"
-                  type="text"
-                  required
-                  value={rollno}
-                  onChange={(e) => setRollno(e.target.value)}
-                  className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="Enter your Roll Number"
-                />
-              </div>
-            )}
-
-            {/* {!isSignIn && domainType === "ietdavv" && (
-              <div>
-                <label htmlFor="extra-ietdavv" className="sr-only">
-                  Year
-                </label>
-                <input
-                  id="extra-ietdavv"
-                  type="text"
-                  required
-                  value={year}
-                  onChange={(e) => setYear(e.target.value)}
-                  className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="Year"
-                />
-              </div>
-            )} */}
-
-            {!isSignIn && domainType === "ietdavv" && (
-              <div>
-                <h1 htmlFor="extra-ietdavv" className="sr-only">
-                  Year
-                </h1>
-                <select id="extra-ietdavv" required value={year} onChange={(e)=>setYear(e.target.value)} 
-                  className="cursor-pointer appearance-auto relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  >
-                  <option>Select Year</option>
-                  <option>1</option>
-                  <option>2</option>
-                  <option>3</option>
-                  <option>4</option>
-                </select>
-              </div>
-            )}
-
-
-            {/* {!isSignIn && domainType === "ietdavv" && (
-              <div>
-                <label htmlFor="extra-ietdavv" className="sr-only">
-                  Branch
-                </label>
-                <input
-                  id="extra-ietdavv"
-                  type="text"
-                  required
-                  value={branch}
-                  onChange={(e) => setBranch(e.target.value)}
-                  className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="Branch"
-                />
-              </div>
-            )} */}
-
-          {!isSignIn && domainType === "ietdavv" && (
-              <div>
-                <h1 htmlFor="extra-ietdavv" className="sr-only">
-                  Branch
-                </h1>
-                <select required id="extra-ietdavv" value={branch} onChange={(e)=>setBranch(e.target.value)} 
-                  className="cursor-pointer appearance-auto relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  >
-                  <option>Select Branch</option>
-                  <option>CSA</option>
-                  <option>CSB</option>
-                  <option>ITA</option>
-                  <option>ITB</option>
-                </select>
-              </div>
-            )}
-          </div>
-
-          {isSignIn && (
-            <div className="flex items-center justify-end">
-              <button
-                type="button"
-                className="text-sm font-medium text-blue-600 hover:text-blue-500"
-              >
-                Forgot your password?
-              </button>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            className="cursor-pointer group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 transition-colors"
-          >
-            {isSignIn ? "Sign in" : "Create account"}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+      <form className="login-form" onSubmit={handleSubmit}>
+        {!isSignIn && <div className="login-field"><label htmlFor="name">Full name</label><div className="login-input-wrap"><UserRound size={17}/><input id="name" type="text" autoComplete="name" required value={name} onChange={e => setName(e.target.value)} placeholder="Your name"/></div></div>}
+        <div className="login-field"><label htmlFor="email">Email address</label><div className="login-input-wrap"><Mail size={17}/><input id="email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@school.edu"/></div><small>Students use institute email · Teachers use Gmail or Yahoo</small></div>
+        {email.includes('@') && <div className={`login-role-hint ${role ? 'recognized' : 'unrecognized'}`}><span className="login-role-symbol">{role ? (role === 'student' ? <GraduationCap size={15}/> : <ShieldCheck size={15}/>) : <Mail size={15}/>}</span>{role ? `${role === 'student' ? 'Student' : 'Teacher'} account detected` : 'Email domain not recognized yet'}</div>}
+        <div className="login-field"><label htmlFor="password">Password</label><div className="login-input-wrap"><KeyRound size={17}/><input id="password" type={showPassword ? 'text' : 'password'} autoComplete={isSignIn ? 'current-password' : 'new-password'} required minLength={6} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters"/><button type="button" className="login-eye" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(v => !v)}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>{!isSignIn && <div className="login-password-meter"><span className={password.length >= 6 ? 'filled' : ''}/><span className={password.length >= 10 ? 'filled' : ''}/><span className={password.length >= 14 ? 'filled' : ''}/><small>{password.length < 6 ? 'Use at least 6 characters' : password.length < 10 ? 'Good start' : 'Strong password'}</small></div>}</div>
+        {!isSignIn && role === 'student' && <div className="login-extra-grid"><div className="login-field"><label htmlFor="rollno">Roll number</label><input className="login-plain-input" id="rollno" required value={rollno} onChange={e => setRollno(e.target.value)} placeholder="e.g. 24001"/></div><div className="login-field"><label htmlFor="year">Year</label><select className="login-plain-input" id="year" required value={year} onChange={e => setYear(e.target.value)}><option value="">Select year</option>{[1,2,3,4].map(v => <option key={v} value={v}>{v}{v===1?'st':v===2?'nd':v===3?'rd':'th'} year</option>)}</select></div><div className="login-field login-span"><label htmlFor="branch">Section</label><select className="login-plain-input" id="branch" required value={branch} onChange={e => setBranch(e.target.value)}><option value="">Select section</option>{branches.map(v => <option key={v}>{v}</option>)}</select></div></div>}
+        {!isSignIn && role === 'teacher' && <div className="login-field"><label htmlFor="invite-code">Teacher invitation code</label><div className="login-input-wrap"><ShieldCheck size={17}/><input id="invite-code" required value={code} onChange={e => setCode(e.target.value)} placeholder="Enter your invitation code"/></div></div>}
+        {error && <div className="login-message error" role="alert">{error}</div>}{message && <div className="login-message success" role="status"><Check size={16}/>{message}</div>}
+        <button className="login-submit" type="submit" disabled={busy}>{busy ? <><span className="login-spinner"/> {isSignIn ? 'Signing you in…' : 'Creating account…'}</> : <>{isSignIn ? 'Sign in to AttTrack' : 'Create my account'} <ArrowRight size={17}/></>}</button>
+      </form>
+      <div className="login-card-footer"><ShieldCheck size={15}/> Your account details stay private and secure.</div>
+      <button type="button" className="login-home-link" onClick={() => navigate('/')}>← Back to home</button>
+    </section>
+  </div>;
 }
 
 export default Login;
