@@ -1,7 +1,7 @@
 // create type usecase as ENUM('available', 'expired');
 // remove this upper line from 
 //make sure later on student_id should be not null in attendance for now we are making it nullable for development purposes
-const query= `CREATE TABLE UNIQUECODES (
+const query= `CREATE TABLE IF NOT EXISTS UNIQUECODES (
   id serial not null,
   code varchar(100),
   status varchar(1) default 'A',
@@ -12,12 +12,12 @@ const query= `CREATE TABLE UNIQUECODES (
 
 
 
-CREATE TABLE Year (
+CREATE TABLE IF NOT EXISTS Year (
     year_id SERIAL PRIMARY KEY,
     year_name VARCHAR(50) NOT NULL
 );
 
-CREATE TABLE Section (
+CREATE TABLE IF NOT EXISTS Section (
     section_id SERIAL PRIMARY KEY,
     section_name VARCHAR(100) NOT NULL,
     total_student INT NOT NULL,
@@ -25,26 +25,26 @@ CREATE TABLE Section (
     
 );
 
-CREATE TABLE Subject (
+CREATE TABLE IF NOT EXISTS Subject (
     subject_id SERIAL PRIMARY KEY,
     subject_name VARCHAR(100) NOT NULL,
     section_id INT REFERENCES Section(section_id) ON DELETE CASCADE
 );
 
-CREATE TABLE Faculty (
+CREATE TABLE IF NOT EXISTS Faculty (
     faculty_id SERIAL PRIMARY KEY,
     faculty_name VARCHAR(100) NOT NULL,
     email varchar(255) UNIQUE NOT NULL,
     password varchar(255) NOT NULL
 );
 
-CREATE TABLE Subject_Faculty (
+CREATE TABLE IF NOT EXISTS Subject_Faculty (
     subject_id INT REFERENCES Subject(subject_id) ON DELETE CASCADE,
     faculty_id INT REFERENCES Faculty(faculty_id) ON DELETE CASCADE,
     PRIMARY KEY (subject_id, faculty_id)
 );
 
-CREATE TABLE Student (
+CREATE TABLE IF NOT EXISTS Student (
     student_id SERIAL PRIMARY KEY,
     student_name VARCHAR(100) NOT NULL,
     email varchar(255) UNIQUE NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE Student (
     section_id INT REFERENCES Section(section_id) ON DELETE CASCADE
 );
 
-CREATE TABLE Attendance (
+CREATE TABLE IF NOT EXISTS Attendance (
     attendance_id SERIAL PRIMARY KEY,
     student_id INT REFERENCES Student(student_id) ON DELETE CASCADE,
     subject_id INT REFERENCES Subject(subject_id) ON DELETE CASCADE,
@@ -65,11 +65,17 @@ CREATE TABLE Attendance (
     UNIQUE(student_id,subject_id,section_id,date)
 );
 
-CREATE INDEX date ON Attendance(student_id, subject_id, date);
+CREATE INDEX IF NOT EXISTS date ON Attendance(student_id, subject_id, date);
 
-create type usecase as ENUM('available', 'expired');
+DO $$
+BEGIN
+    CREATE TYPE usecase AS ENUM ('available', 'expired');
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END
+$$;
 
-create table inviteCodes(
+create table IF NOT EXISTS inviteCodes(
 codes varchar(255) PRIMARY KEY,
 status usecase DEFAULT 'available' NOT NULL
 );
@@ -94,16 +100,20 @@ INSERT INTO invitecodes(codes) VALUES
 ('1SD6rdLa'), ('OZcKagkb'), ('BPvYJkHa'), ('3s9nCtOD'), ('K9KmrrLi'), ('Mzu8xvva'), ('NPejkYi8'), ('HqiWe74H'), 
 ('QK9DGymB'), ('8T31pm0H'), ('XmjEmNCl'), ('hnSDuNBZ'), ('0uF0a1qG'), ('qqmoJORQ'), ('qGSKInDk'), ('KOmlaVJZ'), 
 ('VlRlGYq0'), ('cffHop3c'), ('jJVneVyM'), ('jBKJ5lf6'), ('5Z9gDcAs'), ('61zCV54h'), ('9cOBHN7p'), ('sAPqe1GC'), 
-('2wYHty2n'), ('Jmec2eKS'), ('KFbFzQqt'), ('fYbhD7v4'), ('jBRbgRL4'), ('VWBCc8FM');
+('2wYHty2n'), ('Jmec2eKS'), ('KFbFzQqt'), ('fYbhD7v4'), ('jBRbgRL4'), ('VWBCc8FM')
+ON CONFLICT (codes) DO NOTHING;
 
 
-INSERT INTO Year (year_name) VALUES ('First Year'), ('Second Year'), ('Third Year'), ('Fourth Year');
+INSERT INTO Year (year_name) VALUES ('First Year'), ('Second Year'), ('Third Year'), ('Fourth Year')
+;
 
 INSERT INTO SECTION (section_name, year_id, total_student) values
-('CSA',2,90), ('CSB',2,85), ('ITA',2,82), ('ITB',2,81), ('ETCA',2,80), ('ETCB',2,80),('EI',2,78),('MECH',2,70),('CIVIL',2,68);
+('CSA',2,90), ('CSB',2,85), ('ITA',2,82), ('ITB',2,81), ('ETCA',2,80), ('ETCB',2,80),('EI',2,78),('MECH',2,70),('CIVIL',2,68)
+;
 
 INSERT INTO Subject (subject_name, section_id) VALUES 
-('Discrete Structures',1),('Discrete Structures',2), ('Operating Systems',1), ('Operating Systems',2), ('Machine Learning',1), ('Machine Learning',2), ('Database Management System',1), ('Database Management System',2), ('Computer Graphics',1), ('Computer Graphics',2), ('Engineering Economics',1), ('Engineering Economics',2) ;
+('Discrete Structures',1),('Discrete Structures',2), ('Operating Systems',1), ('Operating Systems',2), ('Machine Learning',1), ('Machine Learning',2), ('Database Management System',1), ('Database Management System',2), ('Computer Graphics',1), ('Computer Graphics',2), ('Engineering Economics',1), ('Engineering Economics',2) 
+;
 
 
 
@@ -116,11 +126,16 @@ dotenv.config();
 const {Pool}=pkg;
 
 
-const DB_USER= "postgres"
-const DB_HOST="localhost"
-const DB_DATABASE="sample-db"
-const DB_PORT= 5433
-const DB_PASSWORD= "user"
+// const DB_USER= "postgres"
+// const DB_HOST="localhost"
+// const DB_DATABASE="sample-db"
+// const DB_PORT= 5433
+// const DB_PASSWORD= "user"
+const DB_USER = process.env.DB_USER;
+const DB_HOST = process.env.DB_HOST;
+const DB_DATABASE = process.env.DB_DATABASE;
+const DB_PORT = Number(process.env.DB_PORT);
+const DB_PASSWORD = process.env.DB_PASSWORD;
 
 const pool= new Pool({
     user:DB_USER,
@@ -135,9 +150,32 @@ pool.on("connect",()=>{
     
 })
 
-const constructDB= async ()=>{
-    const result = await pool.query(query);
-    console.log(result);
-}
+// const constructDB= async ()=>{
+//     const result = await pool.query(query);
+//     console.log(result);
+// }
+
+const constructDB = async () => {
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+
+        await client.query(query);
+
+        await client.query("COMMIT");
+
+        console.log("Database initialized successfully!");
+    } catch (error) {
+        await client.query("ROLLBACK");
+        console.error("Database initialization failed:", error);
+         console.error("Error code:", error.code);
+        console.error("Error position:", error.position);
+        console.error("Error message:", error.message);
+        process.exitCode = 1;
+    } finally {
+        client.release();
+        await pool.end();
+    }
+};
 
 constructDB();

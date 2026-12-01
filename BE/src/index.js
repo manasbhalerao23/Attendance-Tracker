@@ -15,10 +15,10 @@ const app = express();
 app.use(cookieParser());
 app.use(cors({
   credentials: true,
-  origin: "http://localhost:3004"
+  origin: "http://localhost:5173"
 }));
 
-const port = process.env.PORT || 3004;
+const port = 3004;
 
 //middlewares
 app.use(express.json());
