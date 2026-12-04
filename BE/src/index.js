@@ -15,14 +15,15 @@ const app = express();
 app.use(cookieParser());
 app.use(cors({
   credentials: true,
-  origin: "http://localhost:5173"
+  origin: process.env.FRONTEND_ORIGIN || "http://localhost:5173",
+  methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
 const port = 3004;
 
 //middlewares
 app.use(express.json());
-app.use(cors());
 
 //routes
 app.use("/teacher",teacherRouter);

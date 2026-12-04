@@ -2,7 +2,7 @@ import axios from "axios";
 import { useState } from "react";
 import { BASE_URL } from "../../Utilities/constant";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ClipboardCheck, Copy, QrCode } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Copy, QrCode, Users, X, UserRoundX } from "lucide-react";
 function GenCode() {
   const [studentNum, setStudentNum] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
@@ -10,6 +10,7 @@ function GenCode() {
   const [subject, setSubject] = useState('');
   const [code,setCode]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [copied,setCopied]=useState(false);
+  const [showCurrent,setShowCurrent]=useState(false); const [currentBusy,setCurrentBusy]=useState(false); const [currentError,setCurrentError]=useState(''); const [attendees,setAttendees]=useState([]); const [removingId,setRemovingId]=useState(null);
   const navigate = useNavigate();
 
   const handleGenCode = async (event) => {
@@ -41,6 +42,22 @@ function GenCode() {
     } catch (error) {
       setError(error.response?.data?.error || error.response?.data?.message || 'Could not generate a code. Check the subject and try again.');
     } finally {setBusy(false);}
+  };
+  const loadCurrentAttendance = async () => {
+    setShowCurrent(true); setCurrentBusy(true); setCurrentError('');
+    try {
+      const res = await axios.post(`${BASE_URL}/teacher/getcodeattendance`, { code, sec: selectedSection, subject: subject.trim(), year: selectedYear }, { withCredentials: true });
+      setAttendees(res.data?.students || []);
+    } catch (err) { setCurrentError(err.response?.data?.message || 'Could not load this session’s attendance.'); }
+    finally { setCurrentBusy(false); }
+  };
+  const markAbsent = async (student) => {
+    setRemovingId(student.attendance_id); setCurrentError('');
+    try {
+      await axios.post(`${BASE_URL}/teacher/markstudentabsent`, { code, sec: selectedSection, subject: subject.trim(), year: selectedYear, attendanceId: student.attendance_id }, { withCredentials: true });
+      setAttendees((items) => items.filter((item) => item.attendance_id !== student.attendance_id));
+    } catch (err) { setCurrentError(err.response?.data?.message || 'Could not mark this student absent.'); }
+    finally { setRemovingId(null); }
   };
   return (
     <div className="app-page">
@@ -220,9 +237,10 @@ function GenCode() {
             </div>
       </form>
       {error&&<p role="alert" style={{color:'#bc5042',margin:'14px 0 0'}}>{error}</p>}
-      {code&&<div style={{marginTop:22,padding:20,borderRadius:14,background:'#f2f5ff',border:'1px solid #dfe6ff'}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}><div><div className="eyebrow">Share with your class · expires in 10 minutes</div><div style={{font:'800 32px Manrope',letterSpacing:'.18em',color:'#344fbb',marginTop:7}}>{code}</div></div><button className="btn btn-secondary" onClick={async()=>{await navigator.clipboard.writeText(String(code));setCopied(true);setTimeout(()=>setCopied(false),1800);}}><Copy size={16}/>{copied?'Copied':'Copy code'}</button></div></div>}
+      {code&&<div style={{marginTop:22,padding:20,borderRadius:14,background:'#f2f5ff',border:'1px solid #dfe6ff'}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div><div className="eyebrow">Share with your class · expires in 10 minutes</div><div style={{font:'800 32px Manrope',letterSpacing:'.18em',color:'#344fbb',marginTop:7}}>{code}</div></div><div style={{display:'flex',gap:9,flexWrap:'wrap'}}><button className="btn btn-secondary" onClick={async()=>{await navigator.clipboard.writeText(String(code));setCopied(true);setTimeout(()=>setCopied(false),1800);}}><Copy size={16}/>{copied?'Copied':'Copy code'}</button><button className="btn" onClick={loadCurrentAttendance}><Users size={16}/>Check current attendance</button></div></div></div>}
       <button className="btn btn-quiet" style={{marginTop:20}} onClick={()=>navigate('/getattend')}>Review attendance records</button>
       </div></main>
+      {showCurrent&&<div role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget)setShowCurrent(false);}} style={{position:'fixed',inset:0,zIndex:30,background:'#18243b77',display:'grid',placeItems:'center',padding:18}}><section role="dialog" aria-modal="true" aria-labelledby="attendance-modal-title" className="card" style={{width:'min(620px,100%)',maxHeight:'min(680px,90vh)',overflow:'auto',padding:24,boxShadow:'0 25px 80px #10204444'}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:14,marginBottom:18}}><div><div className="eyebrow">{selectedSection} · Year {selectedYear} · {subject}</div><h2 id="attendance-modal-title" style={{fontSize:22,margin:'6px 0'}}>Current session</h2><p className="muted" style={{fontSize:13,margin:0}}>Students who have checked in with this class code.</p></div><button className="btn btn-quiet" aria-label="Close" onClick={()=>setShowCurrent(false)} style={{padding:9}}><X size={18}/></button></div><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12}}><strong>{attendees.length} present</strong><button className="btn btn-quiet" disabled={currentBusy} onClick={loadCurrentAttendance}>{currentBusy?'Refreshing…':'Refresh list'}</button></div>{currentError&&<p role="alert" style={{color:'#bc5042',fontSize:13}}>{currentError}</p>}{currentBusy?<div className="empty-state">Loading attendance…</div>:attendees.length===0?<div className="empty-state"><div className="empty-icon"><Users size={20}/></div>No students have checked in yet.</div>:<div className="table-wrap"><table><thead><tr><th>Student</th><th>Roll number</th><th aria-label="Actions"/></tr></thead><tbody>{attendees.map(student=><tr key={student.attendance_id}><td style={{fontWeight:700,color:'#26334d'}}>{student.student_name}</td><td>{student.roll_no || '—'}</td><td style={{textAlign:'right'}}><button className="btn btn-quiet" disabled={removingId===student.attendance_id} onClick={()=>markAbsent(student)} title="Mark absent" aria-label={`Mark ${student.student_name} absent`} style={{color:'#bc5042',padding:'8px 10px'}}><UserRoundX size={16}/>{removingId===student.attendance_id?'Updating…':'Mark absent'}</button></td></tr>)}</tbody></table></div>}<div style={{display:'flex',justifyContent:'flex-end',marginTop:18}}><button className="btn btn-quiet" onClick={()=>setShowCurrent(false)}>Done</button></div></section></div>}
     </div>
   );
 }

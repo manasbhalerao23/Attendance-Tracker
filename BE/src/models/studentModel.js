@@ -8,7 +8,7 @@ export const markAttendanceService = async (
   sec_id
 ) => {
   const result = await pool.query(
-    "Insert into attendance(student_id, subject_id,date,status,section_id) values ($1 , $2 , $3 , $4 , $5)",
+    "Insert into attendance(student_id, subject_id,date,status,section_id) values ($1 , $2 , $3 , $4 , $5) RETURNING attendance_id",
     [id, sub_id, date, status, sec_id]
   );
   return result.rows[0];

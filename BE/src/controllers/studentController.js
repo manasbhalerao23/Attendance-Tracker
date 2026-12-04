@@ -151,6 +151,11 @@ console.log(key);
       sec_id
     );
 
+    const sessionCode = String(code).slice(0, 6);
+    const sessionKey = `attendance-session:${year}:${sec}:${sessionCode}:attendees`;
+    await redisClient.sAdd(sessionKey, String(result.attendance_id));
+    await redisClient.expire(sessionKey, 24 * 60 * 60);
+
     res.send({ message: data });
   } catch (err) {
     console.log(err);

@@ -59,6 +59,39 @@ export const getAttendanceSheetService = async (fromDate, toDate, secId, subject
   return result.rows;
 };
 
+export const getCodeAttendanceService = async (code, year, section, subjectId, date, attendanceIds) => {
+  const session = await pool.query(
+    `SELECT 1 FROM uniqueCodes
+      WHERE code = $1 AND year = $2 AND section = $3
+        AND created_at::date = $4::date LIMIT 1`,
+    [code, String(year), section, date]
+  );
+  if (!session.rowCount) return null;
+  if (!attendanceIds.length) return [];
+  const result = await pool.query(
+    `SELECT a.attendance_id, s.student_id, s.student_name, s.roll_no, a.status
+       FROM attendance a JOIN student s ON s.student_id = a.student_id
+      WHERE a.section_id = $1 AND a.subject_id = $2 AND a.date = $3::date
+        AND a.status = 'P' AND a.attendance_id = ANY($4::int[])
+      ORDER BY s.roll_no`,
+    [getSectionIdForQuery(section), subjectId, date, attendanceIds.map(Number)]
+  );
+  return result.rows;
+};
+
+const getSectionIdForQuery = (section) => ({ CSA: 1, CSB: 2, ITA: 3, ITB: 4, ETCA: 5, ETCB: 6, EI: 7, MECH: 8, CIVIL: 9 })[section];
+
+export const markAttendanceAbsentService = async (attendanceId, sectionId, subjectId, date) => {
+  const result = await pool.query(
+    `UPDATE attendance SET status = 'A'
+      WHERE attendance_id = $1 AND section_id = $2 AND subject_id = $3
+        AND date = $4::date AND status = 'P'
+      RETURNING attendance_id`,
+    [attendanceId, sectionId, subjectId, date]
+  );
+  return result.rowCount > 0;
+};
+
 
   export const teacherSign = async (
     name , password, email
